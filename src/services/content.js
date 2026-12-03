@@ -39,7 +39,7 @@ export const CONTENT_DEFS = {
     def: 'Zásady zpracování osobních údajů\n\nSprávcem osobních údajů je Martina Rolná, IČO 24568902, se sídlem K nádraží 268, 747 66 Dolní Lhota (provozovna: U Studia 37, Ostrava-Zábřeh, 700 30), telefon +420 702 118 870.\n\nZpracováváme jméno, e-mail, telefon, údaje o rezervaci (služba, termín, poznámka) a u registrovaných klientek přihlašovací e-mail a otisk hesla (heslo samotné neukládáme).\n\nÚčel a právní základ: vyřízení a evidence rezervace (plnění smlouvy, čl. 6 odst. 1 písm. b GDPR), zasílání potvrzení a upomínek k rezervaci (plnění smlouvy), zabezpečení webu a prevence zneužití (oprávněný zájem, čl. 6 odst. 1 písm. f GDPR).\n\nPříjemci údajů: poskytovatel hostingu a databáze, poskytovatel e-mailových služeb (Brevo) a kalendářová služba, kterou provozovatel používá. Údaje nepředáváme dalším osobám pro marketing.\n\nDoba uchování: údaje o rezervacích uchováváme 24 měsíců od termínu, poté je anonymizujeme. Účet a související údaje můžete kdykoli smazat v sekci Můj účet.\n\nMáte právo na přístup k údajům, opravu, výmaz, omezení zpracování, přenositelnost a právo vznést námitku. Stížnost můžete podat u Úřadu pro ochranu osobních údajů (uoou.gov.cz).\n\nWeb používá pouze nezbytné technické cookies (přihlášení). Nepoužívá reklamní ani analytické cookies.',
   },
   footer_note: { label: 'Patička – poznámka', multiline: false, def: '' },
-  google_review_url: { label: 'Recenze – odkaz pro napsání recenze na Google', multiline: false, def: '' },
+  google_review_url: { label: 'Recenze – odkaz pro napsání recenze na Google', multiline: false, def: 'https://g.page/r/CRmWkNmQpxnLEAE/review' },
 };
 
 export async function ensureContentDefaults(db = { query }) {
