@@ -173,12 +173,17 @@ export function mount(app) {
   });
 
   // ---- Instagram (oficiální API – vložení přístupového tokenu) -------------------------------
-  app.get('/api/admin/instagram', A, async () => ({ configured: await instagram.instagramConfigured() }));
+  app.get('/api/admin/instagram', A, async () => ({ configured: await instagram.instagramConfigured(), status: instagram.instagramStatus() }));
+  app.post('/api/admin/instagram/test', A, async () => {
+    if (!(await instagram.instagramConfigured())) throw badRequest('Token není nastaven.');
+    return { configured: true, status: await instagram.testInstagram() };
+  });
   app.put('/api/admin/instagram', A, async (ctx) => {
     const b = z.object({ access_token: z.string().trim().max(2000) }).parse(await ctx.json());
     await instagram.setToken(b.access_token || null);
     await audit({ query }, ctx.user.id, b.access_token ? 'instagram.token_set' : 'instagram.token_removed', 'instagram');
-    return { configured: Boolean(b.access_token) };
+    // nový token rovnou ověřit, ať je v administraci hned vidět, jestli funguje
+    return { configured: Boolean(b.access_token), status: b.access_token ? await instagram.testInstagram() : instagram.instagramStatus() };
   });
 
   // ---- Recenze z Google (Places API) ------------------------------------------------------------

@@ -605,8 +605,19 @@ function connectionBox(c, reload) {
 }
 function instagramPanel(ig) {
   const t = inp('ig-t', '', { type: 'password', autocomplete: 'off', placeholder: ig.configured ? '(token je nastaven – vložením nového ho nahradíte)' : 'Vložte přístupový token Instagram API' });
-  return h('div', { class: 'panel' }, h('h2', { text: 'Instagram' }), h('p', { class: 'small muted', text: 'Zobrazení příspěvků používá pouze oficiální Instagram API (účet musí být profesionální a token vygenerován v Meta aplikaci). Bez tokenu se na webu zobrazí jen odkaz na profil a fotografie z galerie.' }),
-    ...fld('Přístupový token', t, 'ig-t'), h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: guard(async () => { await api('/api/admin/instagram', { method: 'PUT', body: { access_token: t.value } }); toast('Uloženo'); settingsView(); }) }, 'Uložit token'), ig.configured ? h('button', { class: 'btn ghost sm', onclick: guard(async () => { await api('/api/admin/instagram', { method: 'PUT', body: { access_token: '' } }); settingsView(); }) }, 'Odebrat token') : ''));
+  const st = ig.status || {};
+  const when = st.at ? ` (${dtLabel(st.at)})` : '';
+  const state = !ig.configured ? ''
+    : st.ok === true && st.count ? h('div', { class: 'alert ok', text: `Funguje${st.account ? ` – účet @${st.account}` : ''}: načteno ${st.count} příspěvků, zobrazují se na webu v sekci Instagram${when}.` })
+    : st.ok === true ? h('div', { class: 'alert info', text: `Token funguje${st.account ? ` (účet @${st.account})` : ''}, ale ${st.error || 'účet nemá žádné příspěvky'}${when}` })
+    : st.ok === false ? h('div', { class: 'alert err', text: `Fotky z Instagramu se nenačítají: ${st.error}${when}` })
+    : h('div', { class: 'alert info', text: 'Stav zatím neznámý – klikněte na „Otestovat připojení“.' });
+  const test = guard(async () => { await api('/api/admin/instagram/test', { method: 'POST', body: {} }); settingsView(); });
+  return h('div', { class: 'panel', id: 'instagram-panel' }, h('h2', { text: 'Instagram' }), h('p', { class: 'small muted', text: 'Zobrazení příspěvků používá pouze oficiální Instagram API (účet musí být profesionální – firemní nebo tvůrce). Funguje token z „Instagram API s přihlášením přes Instagram“ i z „přihlášení přes Facebook“ (u něj musí být Instagram propojený s Facebook stránkou). Bez tokenu se na webu zobrazí jen odkaz na profil a fotografie z galerie.' }),
+    state,
+    ...fld('Přístupový token', t, 'ig-t'), h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: guard(async () => { await api('/api/admin/instagram', { method: 'PUT', body: { access_token: t.value } }); toast('Uloženo'); settingsView(); }) }, 'Uložit token'),
+      ig.configured ? h('button', { class: 'btn ghost sm', onclick: test }, 'Otestovat připojení') : '',
+      ig.configured ? h('button', { class: 'btn ghost sm', onclick: guard(async () => { await api('/api/admin/instagram', { method: 'PUT', body: { access_token: '' } }); settingsView(); }) }, 'Odebrat token') : ''));
 }
 
 boot();
