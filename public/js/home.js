@@ -100,9 +100,78 @@ if (boot) {
   $('#addr').textContent = `${c.contact_name}, ${c.contact_address}`;
   $('#tel').textContent = c.contact_phone; $('#tel').href = telHref(c.contact_phone);
   $('#nav-btn').href = mapsDir(c);
+  loadReviews();
 } else {
   $('#services').textContent = 'Obsah se nepodařilo načíst. Zkuste stránku obnovit.';
   $('#mb-call').hidden = true; $('#call-btn').hidden = true;
+}
+
+// ---- Recenze z Google: dvě karty vedle sebe (mobil jedna), samy se posouvají; pauza při najetí, dotyku a fokusu ----
+const stars = (n) => h('span', { class: 'hb-stars', role: 'img', 'aria-label': `Hodnocení ${n} z 5` }, '★'.repeat(n), h('span', { class: 'off' }, '★'.repeat(5 - n)));
+const monthCs = (iso) => { try { return new Intl.DateTimeFormat('cs-CZ', { month: 'long', year: 'numeric' }).format(new Date(iso)); } catch { return ''; } };
+function reviewCard(r) {
+  const initial = (r.author_name || '?').trim().charAt(0).toUpperCase();
+  let av;
+  if (r.author_photo) {
+    av = h('img', { class: 'hb-av', src: r.author_photo, alt: '', width: 40, height: 40, loading: 'lazy', referrerpolicy: 'no-referrer' });
+    av.addEventListener('error', () => av.replaceWith(h('span', { class: 'hb-av', 'aria-hidden': 'true', text: initial })));
+  } else av = h('span', { class: 'hb-av', 'aria-hidden': 'true', text: initial });
+  const name = r.author_url ? h('a', { href: r.author_url, rel: 'noopener nofollow', target: '_blank', text: r.author_name }) : h('strong', { text: r.author_name });
+  const card = h('li', { class: 'hb-rc' }, stars(r.rating), r.body ? h('q', { text: r.body }) : '',
+    h('div', { class: 'who' }, av, h('div', {}, name, r.published_at ? h('small', { text: monthCs(r.published_at) }) : ''), h('span', { class: 'hb-g', text: 'Google' })));
+  const q = $('q', card);
+  if (q) {
+    const more = h('button', { class: 'more', type: 'button', hidden: true, text: 'Číst celé' });
+    more.addEventListener('click', () => { const o = card.classList.toggle('open'); more.textContent = o ? 'Sbalit' : 'Číst celé'; });
+    q.after(more);
+    requestAnimationFrame(() => { more.hidden = q.scrollHeight <= q.clientHeight + 2; });
+  }
+  return card;
+}
+async function loadReviews() {
+  let d;
+  try { d = await api('/api/public/reviews'); } catch { return; }
+  if (!d || (!d.reviews?.length && !d.write_url)) return;
+  const sec = $('#recenze'); sec.hidden = false;
+  if (d.rating != null) {
+    const n = Math.round(d.rating);
+    $('#rev-sum').replaceChildren(h('b', { text: d.rating.toLocaleString('cs-CZ', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }), stars(n),
+      d.total ? h('span', { text: `${d.total} ${d.total === 1 ? 'recenze' : d.total < 5 ? 'recenze' : 'recenzí'} na Googlu` }) : '');
+    $('#rev-sum').hidden = false;
+  }
+  if (d.write_url) { $('#rev-write').href = d.write_url; $('#rev-write').hidden = false; }
+  if (d.maps_url) { $('#rev-all').href = d.maps_url; $('#rev-all').hidden = false; }
+  const vp = $('#rev-vp'); const track = $('#rev-track');
+  if (!d.reviews.length) {
+    vp.replaceWith(h('p', { class: 'hb-rev-empty', text: 'Zatím tu žádné recenze nejsou – budeme rády za tu vaši.' }));
+    $('.hb-rev-nav').hidden = true; relayout(); return;
+  }
+  track.replaceChildren(d.reviews.map(reviewCard));
+  const cardW = () => { const c = track.firstElementChild; return c ? c.getBoundingClientRect().width + parseFloat(getComputedStyle(track).columnGap || 20) : vp.clientWidth; };
+  const atEnd = () => vp.scrollLeft + vp.clientWidth >= vp.scrollWidth - 4;
+  const go = (dir) => {
+    if (dir > 0 && atEnd()) vp.scrollTo({ left: 0, behavior: RM ? 'auto' : 'smooth' });
+    else if (dir < 0 && vp.scrollLeft <= 4) vp.scrollTo({ left: vp.scrollWidth, behavior: RM ? 'auto' : 'smooth' });
+    else vp.scrollBy({ left: dir * cardW(), behavior: RM ? 'auto' : 'smooth' });
+  };
+  const navOn = () => { $('.hb-rev-nav').hidden = vp.scrollWidth <= vp.clientWidth + 4; };
+  navOn(); addEventListener('resize', navOn);
+  $('#rev-prev').addEventListener('click', () => { go(-1); hold(); });
+  $('#rev-next').addEventListener('click', () => { go(1); hold(); });
+  vp.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); go(1); hold(); } if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); hold(); } });
+  // automatický posun: každých 6 s o jednu kartu; ne při „omezit pohyb“, ne když je recenze rozbalená nebo stránka skrytá
+  let paused = false; let until = 0; let seen = false;
+  const hold = () => { until = Date.now() + 12_000; };
+  if (!RM) {
+    for (const [ev, v] of [['mouseenter', true], ['mouseleave', false], ['focusin', true], ['focusout', false]]) vp.addEventListener(ev, () => { paused = v; });
+    vp.addEventListener('touchstart', hold, { passive: true });
+    if ('IntersectionObserver' in window) new IntersectionObserver((es) => { seen = es[0].isIntersecting; }).observe(vp); else seen = true;
+    setInterval(() => {
+      if (paused || !seen || document.hidden || Date.now() < until || $('.hb-rc.open', track) || vp.scrollWidth <= vp.clientWidth + 4) return;
+      go(1);
+    }, 6000);
+  }
+  relayout();
 }
 
 // ---- Tah lakem: křivka přes celou stránku, která se dokresluje podle scrollu ----

@@ -6,6 +6,7 @@ import { sendReminder, expireHolds } from './services/bookings.js';
 import { getSettings } from './services/settings.js';
 import { pushBooking, syncAllSources, syncSourceById, enqueueMissingPushes, renewWatches, ensureWatch } from './calendar/engine.js';
 import { refreshToken as refreshInstagramToken } from './services/instagram.js';
+import { syncReviews } from './services/reviews.js';
 
 export function registerHandlers() {
   registerHandler('send_email', (p) => sendEmailById(p.emailId));
@@ -16,6 +17,7 @@ export function registerHandlers() {
   registerHandler('calendar_watch', (p) => ensureWatch(p.sourceId));
   registerHandler('watch_renew', () => renewWatches());
   registerHandler('instagram_refresh', () => refreshInstagramToken());
+  registerHandler('reviews_sync', () => syncReviews());
   registerHandler('cleanup', () => cleanup());
 }
 
@@ -52,6 +54,8 @@ export async function schedulePeriodic(now = new Date()) {
   await enqueue({ query }, 'cleanup', {}, { dedupeKey: `cleanup:${Math.floor(t / hour)}`, maxAttempts: 2 });
   await enqueue({ query }, 'watch_renew', {}, { dedupeKey: `watchrenew:${Math.floor(t / hour)}`, maxAttempts: 1 });
   await enqueue({ query }, 'instagram_refresh', {}, { dedupeKey: `igrefresh:${Math.floor(t / (7 * 24 * hour))}`, maxAttempts: 2 });
+  // recenze z Google: každých 6 hodin (nové recenze se tak na webu objeví nejpozději do 6 h)
+  await enqueue({ query }, 'reviews_sync', {}, { dedupeKey: `reviews:${Math.floor(t / (6 * hour))}`, maxAttempts: 2 });
 }
 
 export function startWorker() {

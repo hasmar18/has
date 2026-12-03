@@ -53,7 +53,7 @@ function loginView(note) {
 }
 
 // ---------- kostra a router ----------
-const ROUTES = [['prehled', 'Přehled', dashboard], ['kalendar', 'Kalendář', calendarView], ['rezervace', 'Rezervace', bookingsView], ['sluzby', 'Služby', servicesView], ['doba', 'Doba rezervací', hoursView], ['galerie', 'Galerie', galleryView], ['obsah', 'Obsah webu', contentView], ['emaily', 'E-maily', emailsView], ['klientky', 'Klientky', clientsView], ['nastaveni', 'Nastavení', settingsView], ['protokol', 'Protokol změn', auditView]];
+const ROUTES = [['prehled', 'Přehled', dashboard], ['kalendar', 'Kalendář', calendarView], ['rezervace', 'Rezervace', bookingsView], ['sluzby', 'Služby', servicesView], ['doba', 'Doba rezervací', hoursView], ['galerie', 'Galerie', galleryView], ['recenze', 'Recenze', reviewsView], ['obsah', 'Obsah webu', contentView], ['emaily', 'E-maily', emailsView], ['klientky', 'Klientky', clientsView], ['nastaveni', 'Nastavení', settingsView], ['protokol', 'Protokol změn', auditView]];
 let mainEl;
 function shell() {
   if (me.must_change_password) return forcePassword();
@@ -408,6 +408,100 @@ async function clientsView() {
 async function auditView() {
   const { entries } = await api('/api/admin/audit');
   page('Protokol změn', h('div', { class: 'panel tblw' }, h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, ['Kdy', 'Kdo', 'Akce', 'Detail'].map((t) => h('th', { text: t })))), h('tbody', {}, entries.map((e) => h('tr', {}, h('td', { text: dtLabel(e.at) }), h('td', { text: e.actor || 'systém' }), h('td', { text: e.action }), h('td', { class: 'small', text: e.details ? JSON.stringify(e.details).slice(0, 160) : '' })))))));
+}
+
+// ---------- Import recenzí z Google Takeout ----------
+// Takeout ZIP může mít i několik GB (fotky) – čte se jen adresář archivu a soubory …/reviews.json, ne celý ZIP.
+async function zipReviewFiles(file) {
+  const u16 = (v, o) => v.getUint16(o, true); const u32 = (v, o) => v.getUint32(o, true);
+  const tailLen = Math.min(file.size, 66_000);
+  const tail = new DataView(await file.slice(file.size - tailLen).arrayBuffer());
+  let eocd = -1;
+  for (let i = tailLen - 22; i >= 0; i--) if (u32(tail, i) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('Soubor není platný ZIP.');
+  const cdSize = u32(tail, eocd + 12); const cdOff = u32(tail, eocd + 16);
+  if (cdOff === 0xffffffff || cdSize === 0xffffffff) throw new Error('Archiv je příliš velký (ZIP64). Rozbalte ho a nahrajte jen soubory reviews.json.');
+  const cd = new DataView(await file.slice(cdOff, cdOff + cdSize).arrayBuffer());
+  const dec = new TextDecoder(); const out = [];
+  for (let p = 0; p + 46 <= cd.byteLength && u32(cd, p) === 0x02014b50;) {
+    const method = u16(cd, p + 10); const csize = u32(cd, p + 20); const nlen = u16(cd, p + 28); const xlen = u16(cd, p + 30); const clen = u16(cd, p + 32); const loc = u32(cd, p + 42);
+    const name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nlen));
+    p += 46 + nlen + xlen + clen;
+    if (!/(^|\/)reviews[^/]*\.json$/i.test(name)) continue;
+    const lh = new DataView(await file.slice(loc, loc + 30).arrayBuffer());
+    const start = loc + 30 + u16(lh, 26) + u16(lh, 28);
+    const blob = file.slice(start, start + csize);
+    let text;
+    if (method === 0) text = await blob.text();
+    else if (method === 8) text = await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    else throw new Error(`Nepodporovaná komprese v archivu (${name}).`);
+    out.push({ name, text });
+  }
+  return out;
+}
+async function importTakeoutFiles(files, onProgress) {
+  const list = [];
+  for (const f of files) {
+    const parts = /\.zip$/i.test(f.name) ? await zipReviewFiles(f) : [{ name: f.name, text: await f.text() }];
+    for (const { name, text } of parts) {
+      let j; try { j = JSON.parse(text); } catch { throw new Error(`Soubor ${name} není platný JSON.`); }
+      const arr = Array.isArray(j) ? j : Array.isArray(j.reviews) ? j.reviews : [];
+      list.push(...arr);
+    }
+  }
+  if (!list.length) throw new Error('V souboru nejsou žádné recenze. V Takeoutu je hledejte ve složce „Google Business Profile“ → … → reviews.json.');
+  const sum = { inserted: 0, updated: 0, merged: 0, skipped: 0 };
+  for (let i = 0; i < list.length; i += 100) {
+    const r = await api('/api/admin/reviews/import', { method: 'POST', body: { reviews: list.slice(i, i + 100) } });
+    for (const k of Object.keys(sum)) sum[k] += r[k] || 0;
+    onProgress?.(Math.min(i + 100, list.length), list.length);
+  }
+  return sum;
+}
+
+// ---------- Recenze z Google ----------
+async function reviewsView() {
+  const d = await api('/api/admin/reviews');
+  const key = inp('rv-key', '', { type: 'password', autocomplete: 'off', placeholder: d.key_source === 'admin' ? '(klíč je uložen – vložením nového ho nahradíte)' : d.key_source === 'env' ? '(klíč je nastaven v Renderu)' : 'Vložte API klíč Google (Places API New)' });
+  const pid = inp('rv-pid', d.place_id_from_env ? d.place_id : (d.place_id || ''), { placeholder: 'nepovinné – dohledá se automaticky', ...(d.place_id_from_env ? { disabled: true } : {}) });
+  const sync = guard(async () => { await api('/api/admin/reviews/sync', { method: 'POST', body: {} }); toast('Recenze načteny z Google'); reviewsView(); });
+  const save = guard(async () => {
+    const body = {}; if (key.value.trim()) body.api_key = key.value.trim(); if (!d.place_id_from_env) body.place_id = pid.value.trim();
+    await api('/api/admin/reviews/config', { method: 'PUT', body });
+    toast('Uloženo'); if (body.api_key || d.key_source) await sync(); else reviewsView();
+  });
+  const when = (iso) => (iso ? `${dLabel(ymd(iso))} ${new Date(iso).getFullYear()}` : '');
+  const state = d.last_error ? h('div', { class: 'alert err', text: `Poslední synchronizace selhala: ${d.last_error}` })
+    : d.synced_at ? h('div', { class: 'alert ok', text: `Naposledy načteno ${dtLabel(d.synced_at)}${d.rating != null ? ` · hodnocení ${d.rating.toLocaleString('cs-CZ')} z ${d.total ?? '?'} recenzí` : ''}. Další načtení proběhne automaticky do 6 hodin.` }) : '';
+  const cfg = h('div', { class: 'panel' }, h('h2', { text: 'Propojení s Google' }),
+    h('p', { class: 'small muted', text: 'Recenze se načítají přes oficiální Google Places API (New): v Google Cloud konzoli zapněte „Places API (New)“, vytvořte API klíč omezený jen na toto API a vložte ho sem. Google vrací při každém načtení nejvýš 5 recenzí; nové se k uloženým přidávají, takže jich na webu postupně přibývá. Klientky píšou recenze přímo na Google tlačítkem „Napsat recenzi“ na webu.' }),
+    state,
+    d.place_name ? h('p', { class: 'small' }, 'Propojené místo: ', h('strong', { text: d.place_name }), d.place_address ? ` – ${d.place_address}` : '', d.maps_url ? [' · ', h('a', { href: d.maps_url, target: '_blank', rel: 'noopener' }, 'otevřít v Mapách')] : '') : '',
+    ...fld('API klíč Google', key, 'rv-key'), ...fld(d.place_id_from_env ? 'ID místa (nastaveno v Renderu)' : 'ID místa Google (Place ID)', pid, 'rv-pid'),
+    h('div', { class: 'row mt' }, h('button', { class: 'btn sm', onclick: save }, 'Uložit'),
+      d.key_source ? h('button', { class: 'btn ghost sm', onclick: sync }, 'Načíst recenze teď') : '',
+      d.key_source === 'admin' ? h('button', { class: 'btn ghost sm', onclick: guard(async () => { await api('/api/admin/reviews/config', { method: 'PUT', body: { api_key: '' } }); reviewsView(); }) }, 'Odebrat klíč') : ''));
+  const toggle = (r) => guard(async () => { await api(`/api/admin/reviews/${r.id}`, { method: 'PUT', body: { is_visible: !r.is_visible } }); reviewsView(); });
+  const list = d.reviews.length ? h('div', { class: 'bk-list' }, d.reviews.map((r) => h('div', { class: 'bk-card' },
+    h('div', { class: 'bk-top' }, h('span', { class: 'bk-name', text: r.author_name }), h('span', { text: '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating), 'aria-label': `${r.rating} z 5` }), h('span', { class: 'small muted', text: when(r.published_at) }), r.is_visible ? '' : h('span', { class: 'pill bad', text: 'Skryto na webu' })),
+    r.body ? h('p', { class: 'small', text: r.body }) : h('p', { class: 'small muted', text: '(bez textu, jen hodnocení)' }),
+    h('div', { class: 'row' }, h('button', { class: `btn ${r.is_visible ? 'ghost' : ''} xs`, onclick: toggle(r) }, r.is_visible ? 'Skrýt na webu' : 'Zobrazit na webu'), r.review_url ? h('a', { class: 'btn ghost xs', href: r.review_url, target: '_blank', rel: 'noopener' }, 'Otevřít na Google') : ''))))
+    : h('p', { class: 'muted', text: d.key_source ? 'Zatím žádné recenze – načtěte je tlačítkem výše.' : 'Po vložení API klíče se recenze načtou automaticky; starší recenze naimportujte z Takeoutu níže.' });
+  const tf = h('input', { type: 'file', id: 'rv-takeout', accept: '.json,.zip,application/json,application/zip', multiple: true });
+  const tmsg = h('p', { class: 'small muted', 'aria-live': 'polite' });
+  const imp = h('div', { class: 'panel' }, h('h2', { text: 'Import starších recenzí z Google Takeout' }),
+    h('p', { class: 'small muted', text: 'Jednorázově načte všechny dosavadní recenze profilu. Na takeout.google.com (přihlášení účtem, který spravuje profil firmy) vyberte jen „Google Business Profile“, stáhněte archiv a nahrajte sem celý ZIP, nebo jen soubor reviews.json. Import lze kdykoli zopakovat – recenze se neduplikují.' }),
+    ...fld('Soubor z Takeoutu (ZIP nebo reviews.json)', tf, 'rv-takeout'),
+    h('div', { class: 'row mt' }, h('button', { class: 'btn sm', onclick: guard(async (e) => {
+      if (!tf.files.length) throw new Error('Vyberte soubor z Takeoutu.');
+      const btn = e.currentTarget; btn.disabled = true; tmsg.textContent = 'Načítám…';
+      try {
+        const r = await importTakeoutFiles([...tf.files], (n, t) => { tmsg.textContent = `Ukládám recenze ${n} / ${t}…`; });
+        toast(`Import hotový: ${r.inserted} nových, ${r.updated + r.merged} už bylo uloženo${r.skipped ? `, ${r.skipped} přeskočeno` : ''}`);
+        reviewsView();
+      } catch (x) { tmsg.textContent = ''; btn.disabled = false; throw x; }
+    }) }, 'Importovat')), tmsg);
+  page('Recenze', cfg, imp, h('div', { class: 'panel' }, h('h2', { text: `Recenze (${d.reviews.length})` }), list));
 }
 
 // ---------- Nastavení (obecné, kalendář, Instagram) ----------

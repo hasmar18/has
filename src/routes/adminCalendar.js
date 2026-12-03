@@ -9,6 +9,7 @@ import { enqueue } from '../services/jobs.js';
 import { getProvider, listProviders } from '../calendar/providers.js';
 import { getAccessToken, ensureWatch } from '../calendar/engine.js';
 import * as instagram from '../services/instagram.js';
+import * as reviews from '../services/reviews.js';
 import { requireAdmin } from './middleware.js';
 import { uuid } from './schemas.js';
 
@@ -178,5 +179,39 @@ export function mount(app) {
     await instagram.setToken(b.access_token || null);
     await audit({ query }, ctx.user.id, b.access_token ? 'instagram.token_set' : 'instagram.token_removed', 'instagram');
     return { configured: Boolean(b.access_token) };
+  });
+
+  // ---- Recenze z Google (Places API) ------------------------------------------------------------
+  app.get('/api/admin/reviews', A, async () => reviews.adminReviews());
+  app.put('/api/admin/reviews/config', A, async (ctx) => {
+    const b = z.object({ api_key: z.string().trim().max(300).optional(), place_id: z.string().trim().max(300).optional() }).parse(await ctx.json());
+    if (b.api_key !== undefined) {
+      await reviews.setApiKey(b.api_key || null);
+      await audit({ query }, ctx.user.id, b.api_key ? 'reviews.key_set' : 'reviews.key_removed', 'reviews');
+    }
+    if (b.place_id !== undefined) {
+      await reviews.setPlaceId(b.place_id);
+      await audit({ query }, ctx.user.id, 'reviews.place_set', 'reviews', null, { place_id: b.place_id });
+    }
+    return reviews.adminReviews();
+  });
+  app.post('/api/admin/reviews/sync', A, async () => {
+    try { await reviews.syncReviews(); } catch (err) { throw badRequest(err.message); }
+    return reviews.adminReviews();
+  });
+  // Import z Google Takeout: prohlížeč soubor reviews.json (nebo celý ZIP) rozbalí a posílá recenze po dávkách
+  app.post('/api/admin/reviews/import', A, async (ctx) => {
+    const b = z.object({ reviews: z.array(z.record(z.unknown())).max(300) }).parse(await ctx.json(2_000_000));
+    const r = await reviews.importTakeout(b.reviews);
+    await audit({ query }, ctx.user.id, 'reviews.import', 'reviews', null, r);
+    return r;
+  });
+  app.put('/api/admin/reviews/:id', A, async (ctx) => {
+    const id = Number(ctx.params.id);
+    if (!Number.isInteger(id) || id < 1) throw notFound();
+    const b = z.object({ is_visible: z.boolean() }).parse(await ctx.json());
+    if (!(await reviews.setVisible(id, b.is_visible))) throw notFound();
+    await audit({ query }, ctx.user.id, b.is_visible ? 'reviews.show' : 'reviews.hide', 'review', id);
+    return { ok: true };
   });
 }

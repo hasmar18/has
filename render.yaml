@@ -44,6 +44,10 @@ services:
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
+      - key: GOOGLE_PLACES_API_KEY
+        sync: false             # recenze z Google (Places API New); lze zadat i v administraci → Recenze
+      - key: GOOGLE_PLACE_ID
+        sync: false             # nepovinné – jinak se místo dohledá podle názvu a adresy
       - key: MS_CLIENT_ID
         sync: false
       - key: MS_CLIENT_SECRET

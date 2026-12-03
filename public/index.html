@@ -2,7 +2,7 @@
 <html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HASNAILS</title>
 <meta name="description" content="HASNAILS – ceník služeb a online rezervace.">
-<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#0e0e0e"><script src="/js/theme.js"></script><link rel="manifest" href="/site.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="HASNAILS"><link rel="stylesheet" href="/css/site.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/css/home.css"></head>
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#fbf7f3"><script src="/js/theme.js"></script><link rel="manifest" href="/site.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="HASNAILS"><link rel="stylesheet" href="/css/site.css"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/css/home.css"></head>
 <body class="hb">
 <svg id="rib" class="hb-rib" aria-hidden="true" focusable="false"><defs><linearGradient id="hb-lg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1000"><stop class="hb-s1" offset="0"/><stop class="hb-s2" offset=".34"/><stop class="hb-s3" offset=".68"/><stop class="hb-s1" offset="1"/></linearGradient></defs><path id="r1" fill="none" stroke="url(#hb-lg)" stroke-linecap="round"/><path id="r2" fill="none" stroke="#fff" stroke-opacity=".28" stroke-linecap="round"/></svg>
 <main id="main">
@@ -18,6 +18,11 @@
 <div class="card" id="cancel-card" hidden><h3>Storno podmínky</h3><p class="pre" id="cancel-text"></p></div></div></section>
 <section class="hb-sec hb-cta"><div class="wrap"><a class="hb-drop" id="drop" href="/rezervace">Rezervovat<br>termín</a></div></section>
 <section class="hb-sec hb-kontakt"><div class="wrap"><h2 class="hb-h2s">Kde nás najdete</h2><div class="hb-kt"><p class="hb-addr" id="addr"></p><div><p><a class="tel" id="tel"></a></p><div class="row"><a class="btn" id="nav-btn" rel="noopener" target="_blank">Navigovat</a><a class="btn ghost" id="call-btn">Zavolat</a></div></div></div></div></section>
+<section class="hb-sec hb-rev" id="recenze" hidden aria-labelledby="rev-title"><div class="wrap"><div class="hb-rev-head"><h2 class="hb-h2s" id="rev-title">Recenze</h2><p class="hb-rev-sum" id="rev-sum" hidden></p></div>
+<div class="hb-rev-vp" id="rev-vp" role="region" aria-roledescription="karusel" aria-label="Recenze klientek z Google" tabindex="0"><ul class="hb-rev-track" id="rev-track"></ul></div>
+<div class="hb-rev-bar"><div class="hb-rev-nav"><button class="mnav" type="button" id="rev-prev" aria-label="Předchozí recenze">‹</button><button class="mnav" type="button" id="rev-next" aria-label="Další recenze">›</button></div>
+<div class="row"><a class="btn" id="rev-write" rel="noopener" target="_blank" hidden>Napsat recenzi na Google</a><a class="btn ghost" id="rev-all" rel="noopener" target="_blank" hidden>Všechny recenze</a></div></div>
+<p class="small muted hb-rev-src">Recenze se načítají z Google a průběžně se aktualizují.</p></div></section>
 </main>
 <div class="hb-mb" id="mb"><a class="btn" href="/rezervace">Rezervovat termín</a><a class="btn ghost" id="mb-call">Zavolat</a></div>
 <script type="module" src="/js/home.js"></script></body></html>

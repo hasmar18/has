@@ -11,6 +11,7 @@ import * as bookings from '../services/bookings.js';
 import { calendarHealth } from '../calendar/health.js';
 import { enqueue } from '../services/jobs.js';
 import { getPosts, instagramConfigured } from '../services/instagram.js';
+import { publicReviews } from '../services/reviews.js';
 import { optionalUser, requireUser } from './middleware.js';
 import { bookingBody, uuid, isoDate } from './schemas.js';
 
@@ -65,6 +66,7 @@ export function mount(app) {
   });
 
   app.get('/api/public/instagram', async () => ({ posts: await getPosts() }));
+  app.get('/api/public/reviews', async () => publicReviews());
 
   app.get('/api/public/availability', availLimit, async (ctx) => {
     const q = z.object({ service_id: uuid, from: isoDate.optional(), to: isoDate.optional() }).parse(ctx.query);

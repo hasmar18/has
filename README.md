@@ -84,6 +84,14 @@ Push upozornění (okamžitá reakce na změnu) funguje na veřejné https adres
 ## Instagram
 Odkaz na profil je v **Obsah webu → Instagram – odkaz**. Zobrazení příspěvků přímo na webu je možné **jen oficiálním Instagram API** (profesionální účet + aplikace v Meta for Developers → přístupový token), vložte token v **Nastavení → Instagram**. Token se obnovuje automaticky úlohou na pozadí. Bez tokenu se příspěvky nezobrazují a nic se negrabuje. Alternativa: fotografie nahrajte do **Galerie** (jen vlastní nebo se svolením).
 
+## Recenze z Google
+Sekce „Recenze“ na úvodní stránce (pod „Kde nás najdete“) ukazuje recenze z Google – dvě vedle sebe (na mobilu jednu), samy se posouvají. Tlačítko „Napsat recenzi na Google“ otevře formulář recenze přímo na Googlu; nová recenze se na web dostane při další synchronizaci.
+1. Google Cloud konzole (stejný projekt jako Kalendář) → zapnout **Places API (New)** → vytvořit API klíč a omezit ho jen na Places API (New).
+2. Klíč vložit v administraci → **Recenze** (nebo proměnná `GOOGLE_PLACES_API_KEY` v Renderu). ID místa se dohledá samo podle názvu a adresy; případně ho jde zadat ručně (`GOOGLE_PLACE_ID`).
+3. Synchronizace běží automaticky každých 6 hodin (úloha `reviews_sync`), ručně tlačítkem „Načíst recenze teď“. Jednotlivé recenze jde na webu skrýt.
+4. Starší recenze (všechny najednou): takeout.google.com → jen „Google Business Profile“ → stáhnout ZIP → administrace → Recenze → „Import starších recenzí z Google Takeout“ (celý ZIP nebo jen reviews.json). Import jde opakovat, stejné recenze z Takeoutu a z Places API se slučují.
+Omezení: Places API vrací na jeden dotaz nejvýš 5 recenzí. Nové se k uloženým přidávají, takže jich postupně přibývá; úplný import všech starších recenzí by vyžadoval Google Business Profile API (schválení přístupu u Googlu).
+
 ## Vlastní doména
 Render → webová služba → **Settings → Custom Domains** → přidejte `www.vasedomena.cz` → u správce domény nastavte `CNAME` na adresu, kterou Render ukáže (u holé domény záznam `A`/`ALIAS` dle instrukcí Renderu). HTTPS certifikát vystaví Render automaticky. Pak změňte `BASE_URL`, redirect URI u Google/Microsoft a webhook v Brevo.
 
