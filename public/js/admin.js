@@ -381,8 +381,8 @@ async function contentView() {
   const inputs = {};
   page('Obsah webu', h('p', { class: 'muted', text: 'Texty na webu. Právní texty (podmínky, ochrana údajů) jsou jen výchozí šablona – nechte je před spuštěním zkontrolovat.' }),
     pricelistPanel(content),
-    h('div', { class: 'panel' }, fields.filter((f) => f.key !== 'pricelist_image').map((f) => { inputs[f.key] = f.multiline ? h('textarea', { id: `c-${f.key}`, class: f.key.endsWith('_text') && f.multiline ? 'big' : '' }, content[f.key] || '') : inp(`c-${f.key}`, content[f.key] || ''); return h('div', {}, ...fld(f.label, inputs[f.key], `c-${f.key}`)); })),
-    h('p', {}, h('button', { class: 'btn', onclick: guard(async () => { const patch = {}; for (const f of fields.filter((x) => x.key !== 'pricelist_image')) if (inputs[f.key].value !== (content[f.key] || '')) patch[f.key] = inputs[f.key].value; await api('/api/admin/content', { method: 'PUT', body: patch }); toast('Uloženo'); contentView(); }) }, 'Uložit texty')));
+    h('div', { class: 'panel' }, fields.filter((f) => f.key !== 'pricelist_image' && f.key !== 'google_review_url').map((f) => { inputs[f.key] = f.multiline ? h('textarea', { id: `c-${f.key}`, class: f.key.endsWith('_text') && f.multiline ? 'big' : '' }, content[f.key] || '') : inp(`c-${f.key}`, content[f.key] || ''); return h('div', {}, ...fld(f.label, inputs[f.key], `c-${f.key}`)); })),
+    h('p', {}, h('button', { class: 'btn', onclick: guard(async () => { const patch = {}; for (const f of fields.filter((x) => x.key !== 'pricelist_image' && x.key !== 'google_review_url')) if (inputs[f.key].value !== (content[f.key] || '')) patch[f.key] = inputs[f.key].value; await api('/api/admin/content', { method: 'PUT', body: patch }); toast('Uloženo'); contentView(); }) }, 'Uložit texty')));
 }
 
 // ---------- E-maily ----------
@@ -501,7 +501,16 @@ async function reviewsView() {
         reviewsView();
       } catch (x) { tmsg.textContent = ''; btn.disabled = false; throw x; }
     }) }, 'Importovat')), tmsg);
-  page('Recenze', cfg, imp, h('div', { class: 'panel' }, h('h2', { text: `Recenze (${d.reviews.length})` }), list));
+  const link = inp('rv-link', d.review_link, { type: 'url', placeholder: 'https://g.page/r/…/review' });
+  const btnPanel = h('div', { class: 'panel' }, h('h2', { text: 'Tlačítko „Napsat recenzi na Google“' }),
+    h('p', { class: 'small muted', text: 'Tlačítko je na webu v sekci Recenze. Nejlepší je vložit odkaz z Profilu firmy na Googlu: na Googlu vyhledejte HASNAILS (přihlášená jako správkyně profilu) → „Získat více recenzí“ / „Požádat o recenze“ → zkopírovat odkaz. Bez odkazu tlačítko otevře studio v Mapách Google, kde je tlačítko „Napsat recenzi“.' }),
+    ...fld('Odkaz pro napsání recenze', link, 'rv-link'),
+    h('p', { class: 'small' }, 'Tlačítko teď vede na: ', h('a', { href: d.write_url, target: '_blank', rel: 'noopener', text: d.write_url })),
+    h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: guard(async () => {
+      const v = link.value.trim(); if (v && !/^https:\/\/\S+$/i.test(v)) throw new Error('Odkaz musí začínat https://');
+      await api('/api/admin/content', { method: 'PUT', body: { google_review_url: v } }); toast('Uloženo'); reviewsView();
+    }) }, 'Uložit odkaz')));
+  page('Recenze', btnPanel, imp, cfg, h('div', { class: 'panel' }, h('h2', { text: `Recenze (${d.reviews.length})` }), list));
 }
 
 // ---------- Nastavení (obecné, kalendář, Instagram) ----------

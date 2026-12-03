@@ -40,6 +40,18 @@ export async function setPlaceId(placeId) {
 const effectivePlaceId = (place) => process.env.GOOGLE_PLACE_ID || place.place_id || '';
 
 export const writeReviewUrl = (placeId) => (placeId ? `https://search.google.com/local/writereview?placeid=${encodeURIComponent(placeId)}` : '');
+/**
+ * Odkaz pro tlačítko „Napsat recenzi na Google“ (vždy nějaký):
+ * 1) odkaz z Profilu firmy (Získat více recenzí → g.page/r/…/review), 2) formulář podle ID místa,
+ * 3) jinak studio v Mapách Google – tam je tlačítko „Napsat recenzi“ hned u profilu.
+ */
+export function reviewLink(content, placeId) {
+  const custom = String(content.google_review_url || '').trim();
+  if (/^https:\/\/[^\s]+$/i.test(custom)) return custom;
+  if (placeId) return writeReviewUrl(placeId);
+  const q = ['HASNAILS', content.contact_address].filter(Boolean).join(' ');
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+}
 
 async function gfetch(url, { key, fields, method = 'GET', body } = {}) {
   const res = await fetchImpl(url, {
@@ -187,7 +199,7 @@ export async function syncReviews() {
 
 /** Data pro web: jen viditelné recenze, nejnovější první. */
 export async function publicReviews() {
-  const place = await getPlace();
+  const [place, content] = await Promise.all([getPlace(), getContent()]);
   const placeId = effectivePlaceId(place);
   const rows = (await query(
     `SELECT id, author_name, author_url, author_photo, rating, body, review_url, published_at
@@ -202,14 +214,14 @@ export async function publicReviews() {
     rating: rating ?? null,
     total: total ?? null,
     maps_url: place.maps_url || '',
-    write_url: writeReviewUrl(placeId),
+    write_url: reviewLink(content, placeId),
     reviews: rows,
   };
 }
 
 /** Přehled pro administraci. */
 export async function adminReviews() {
-  const place = await getPlace();
+  const [place, content] = await Promise.all([getPlace(), getContent()]);
   const rows = (await query(
     `SELECT id, author_name, author_url, rating, body, review_url, published_at, is_visible, first_seen_at
      FROM reviews ORDER BY published_at DESC NULLS LAST, id DESC`)).rows;
@@ -220,7 +232,8 @@ export async function adminReviews() {
     place_name: place.place_name || '', place_address: place.place_address || '',
     rating: place.rating ?? null, total: place.total ?? null, maps_url: place.maps_url || '',
     synced_at: place.synced_at || null, last_error: place.last_error || '',
-    write_url: writeReviewUrl(effectivePlaceId(place)),
+    write_url: reviewLink(content, effectivePlaceId(place)),
+    review_link: content.google_review_url || '',
     reviews: rows,
   };
 }
