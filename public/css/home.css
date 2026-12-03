@@ -119,6 +119,10 @@
   .hb-hero .hb-acts .btn{width:100%}
   .hb-ab{grid-template-columns:1fr;gap:7vh}
   .hb-arch{max-width:280px}
+  .hb-fingers{gap:12px;height:min(62vh,520px)}
+  .hb-fg,.hb-fg:nth-child(n){max-width:none;height:70%}
+  .hb-fg:nth-child(2){height:94%}
+  .hb-fg:nth-child(3){height:62%}
   .hb-row{grid-template-columns:56px 1fr auto;padding:18px 10px;gap:12px 14px}
   .hb-row>div{grid-column:2/-1}
   .hb-thumb{width:56px;height:56px;align-self:start}

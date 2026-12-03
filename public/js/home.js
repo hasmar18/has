@@ -15,14 +15,24 @@ function serviceRow(s) {
     h('span', { class: 'p', text: s.price_czk != null ? `${s.price_from ? 'od ' : ''}${money(s.price_czk)}` : '' }),
     h('a', { class: 'hb-rz', href: `/rezervace?sluzba=${s.id}`, 'aria-label': `Rezervovat: ${s.name}` }, 'Rezervovat'));
 }
-/** Prvních pět fotek jako „prsty“ (tvar nehtu), zbytek do běžné mřížky. */
-function fingers(box, items) {
-  box.replaceChildren(items.slice(0, 5).map((it) => {
+/** Fotky jako „prsty“ (tvar nehtu): na počítači 5, na mobilu 3 (jinak by byly moc úzké). Zbytek galerie jde do běžné mřížky. */
+const MOBILE = matchMedia('(max-width: 820px)');
+const nFingers = () => (MOBILE.matches ? 3 : 5);
+const fingerSets = [];
+function renderFingers(box, items, more) {
+  const n = nFingers();
+  box.replaceChildren(items.slice(0, n).map((it) => {
     const img = h('img', { src: it.src, alt: it.alt, loading: 'lazy' });
     return it.href ? h('a', { class: 'hb-fg', href: it.href, rel: 'noopener', target: '_blank' }, img) : h('div', { class: 'hb-fg' }, img);
   }));
   box.hidden = !items.length;
+  if (more) { const rest = items.slice(n); more.replaceChildren(rest.map((it) => h('img', { src: it.src, alt: it.alt, loading: 'lazy' }))); more.hidden = !rest.length; }
 }
+function fingers(box, items, more = null) {
+  fingerSets.push([box, items, more]);
+  renderFingers(box, items, more);
+}
+MOBILE.addEventListener('change', () => { for (const f of fingerSets) renderFingers(...f); if (typeof relayout === 'function') relayout(); });
 
 const boot = await initPage('/');
 // Záhlaví úvodní stránky: vidět je jen „Rezervovat“, ostatní odkazy jsou schované pod tlačítkem Menu.
@@ -69,9 +79,7 @@ if (boot) {
   if (photos.length) {
     const items = photos.map((g) => ({ src: `/media/${g.id}`, alt: g.alt || 'Ukázka práce – HASNAILS' }));
     $('#galerie').hidden = false; $('#gal-title').textContent = c.gallery_title;
-    fingers($('#gallery'), items);
-    const rest = items.slice(5);
-    $('#gallery-more').replaceChildren(rest.map((it) => h('img', { src: it.src, alt: it.alt, loading: 'lazy' }))); $('#gallery-more').hidden = !rest.length;
+    fingers($('#gallery'), items, $('#gallery-more'));
   }
   const igLink = () => { $('#instagram').hidden = false; $('#ig-title').textContent = c.instagram_title; $('#ig-link').href = c.instagram_url; };
   if (boot.instagram.configured) {
