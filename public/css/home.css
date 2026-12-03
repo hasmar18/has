@@ -68,10 +68,10 @@
 .hb-fg{flex:1;max-width:200px;height:74%;border-radius:999px 999px 22px 22px;overflow:hidden;background:var(--paper);will-change:transform}
 .hb-fg:nth-child(1){height:56%}.hb-fg:nth-child(2){height:78%}.hb-fg:nth-child(3){height:92%}.hb-fg:nth-child(5){height:52%}
 .hb-fg img{width:100%;height:100%;object-fit:cover}
-.hb-more{margin-top:10vh}
-.hb #instagram .hb-fingers{margin-bottom:8vh}
+.hb-more{margin-top:5vh}
+.hb #instagram .hb-fingers{margin-bottom:4vh}
 
-.hb-cta{padding-top:40vh;text-align:center}
+.hb-cta{padding-top:12vh;padding-bottom:4vh;text-align:center}
 .hb-drop{position:relative;display:flex;align-items:center;justify-content:center;width:min(74vw,330px);aspect-ratio:1;margin:0 auto;border-radius:50%;background:var(--mauve);color:#fff;text-decoration:none;font-family:var(--serif);font-style:italic;font-size:clamp(1.75rem,3vw,2.5rem);line-height:1.05;transform:scale(.5);opacity:0;transition:transform .7s cubic-bezier(.2,1.3,.3,1),opacity .3s}
 .hb-drop.in{transform:scale(1);opacity:1}
 .hb-drop.in:hover{transform:scale(1.05)}
@@ -126,7 +126,7 @@
   .hb-row .p{text-align:left}
   .hb-rz{justify-self:end}
   .hb-kt{grid-template-columns:1fr;align-items:start;gap:4vh}
-  .hb-cta{padding-top:34vh}
+  .hb-cta{padding-top:10vh}
   .hb-mb{display:flex;gap:8px;position:fixed;left:10px;right:10px;bottom:10px;z-index:15;transform:translateY(160%);transition:transform .4s cubic-bezier(.2,.9,.3,1)}
   .hb-mb.show{transform:none}
   .hb-mb .btn:first-child{flex:1}
